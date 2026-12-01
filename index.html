@@ -1560,58 +1560,153 @@
   document.querySelectorAll('.fade-in, .stagger').forEach(el => io.observe(el));
 
   // Project detail
+  
+  // Project detail
   const detail = document.getElementById('detail');
+  const projectCards = [...document.querySelectorAll('.project-card')];
 
-  document.querySelectorAll('.project-card').forEach(card => {
+  // Generate a URL-friendly ID for every project
+  function slugify(text) {
+    return text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+  }
+
+  // Assign unique project IDs
+  const usedSlugs = new Set();
+
+  projectCards.forEach(card => {
+    const baseSlug = card.dataset.project || slugify(card.dataset.title || 'project');
+    let slug = baseSlug;
+    let count = 2;
+
+    while (usedSlugs.has(slug)) {
+      slug = `${baseSlug}-${count++}`;
+    }
+
+    card.dataset.project = slug;
+    usedSlugs.add(slug);
+  });
+
+  // Open a project
+  function openProject(card, updateUrl = true) {
+    if (!card) return;
+
+    document.getElementById('d-cat').textContent = card.dataset.cat || '';
+    document.getElementById('d-title').textContent = card.dataset.title || '';
+    document.getElementById('d-tools').textContent = card.dataset.tools || '';
+    document.getElementById('d-desc').textContent = card.dataset.desc || '';
+    document.getElementById('d-context').textContent = card.dataset.context || '';
+    document.getElementById('d-year').textContent = card.dataset.year || '';
+    document.getElementById('d-tools-meta').textContent = card.dataset.tools || '';
+
+    const media = document.getElementById('d-media');
+
+    if (card.dataset.embed) {
+      media.innerHTML = `
+        <iframe
+          src="${card.dataset.embed}"
+          style="width:100%; height:85vh; display:block; margin-bottom:48px;"
+          frameborder="0"
+          allowfullscreen
+          allow="geolocation">
+        </iframe>
+      `;
+    } else {
+      const images = (card.dataset.images || card.dataset.img || "")
+        .split(",")
+        .map(img => img.trim());
+
+      media.innerHTML = `
+        <div class="detail-gallery">
+          ${images.map(src => `
+            <img
+              class="detail-gallery-img"
+              src="${src}"
+              alt="${card.dataset.title}">
+          `).join("")}
+        </div>
+      `;
+    }
+
+    detail.classList.add('open');
+    detail.scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+
+    // Update the URL
+    if (updateUrl) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('project', card.dataset.project);
+
+      history.pushState(
+        { project: card.dataset.project },
+        '',
+        url
+      );
+    }
+  }
+
+  // Close project detail
+  function closeDetail(updateUrl = true) {
+    detail.classList.remove('open');
+    document.body.style.overflow = '';
+
+    if (updateUrl) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('project');
+
+      history.replaceState({}, '', url);
+    }
+  }
+
+  // Clicking a project card opens its detail
+  projectCards.forEach(card => {
     card.addEventListener('click', () => {
-      document.getElementById('d-cat').textContent     = card.dataset.cat || '';
-      document.getElementById('d-title').textContent   = card.dataset.title || '';
-      document.getElementById('d-tools').textContent   = card.dataset.tools || '';
-      document.getElementById('d-desc').innerHTML =
-        card.querySelector('.project-description')?.innerHTML ||
-        card.dataset.desc || '';      document.getElementById('d-context').textContent = card.dataset.context || '';
-      document.getElementById('d-year').textContent    = card.dataset.year || '';
-      document.getElementById('d-tools-meta').textContent = card.dataset.tools || '';
-      const media = document.getElementById('d-media');
-      if (card.dataset.embed) {
-        media.innerHTML = `
-          <iframe
-            src="${card.dataset.embed}"
-            style="width:100%; height:85vh; display:block; margin-bottom:48px;"
-            frameborder="0"
-            allowfullscreen
-            allow="geolocation">
-          </iframe>
-        `;
-      } else {
-          const images = (card.dataset.images || card.dataset.img || "")
-          .split(",")
-          .map(img => img.trim());
-          
-          media.innerHTML = `
-            <div class="detail-gallery">
-              ${images.map(src => `
-                <img
-                  class="detail-gallery-img"
-                  src="${src}"
-                  alt="${card.dataset.title}">
-              `).join("")}
-            </div>
-            `;
-      }
-      detail.classList.add('open');
-      detail.scrollTop = 0;
-      document.body.style.overflow = 'hidden';
+      openProject(card);
     });
   });
 
-  function closeDetail() {
-    detail.classList.remove('open');
-    document.body.style.overflow = '';
+  // Back button
+  document.getElementById('detail-close').addEventListener('click', () => {
+    closeDetail();
+  });
+
+  // Escape key
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeDetail();
+  });
+
+  // Browser back/forward navigation
+  window.addEventListener('popstate', () => {
+    const projectSlug = new URLSearchParams(window.location.search)
+      .get('project');
+
+    if (projectSlug) {
+      const card = projectCards.find(
+        card => card.dataset.project === projectSlug
+      );
+
+      if (card) openProject(card, false);
+    } else {
+      closeDetail(false);
+    }
+  });
+
+  // Open a project automatically if its URL is shared or refreshed
+  const initialProject = new URLSearchParams(window.location.search)
+    .get('project');
+
+  if (initialProject) {
+    const card = projectCards.find(
+      card => card.dataset.project === initialProject
+    );
+
+    if (card) openProject(card, false);
   }
 
-  document.getElementById('detail-close').addEventListener('click', closeDetail);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
 </script>
 
 </body>
