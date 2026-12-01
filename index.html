@@ -1598,8 +1598,11 @@
     document.getElementById('d-cat').textContent = card.dataset.cat || '';
     document.getElementById('d-title').textContent = card.dataset.title || '';
     document.getElementById('d-tools').textContent = card.dataset.tools || '';
-    document.getElementById('d-desc').textContent = card.dataset.desc || '';
-    document.getElementById('d-context').textContent = card.dataset.context || '';
+    const description = card.querySelector('.project-description');
+    document.getElementById('d-desc').innerHTML =
+      description
+        ? description.innerHTML
+        : (card.dataset.desc || '');    document.getElementById('d-context').textContent = card.dataset.context || '';
     document.getElementById('d-year').textContent = card.dataset.year || '';
     document.getElementById('d-tools-meta').textContent = card.dataset.tools || '';
 
